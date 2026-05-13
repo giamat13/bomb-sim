@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>SIMULATION — PROP ONLY</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&display=swap');
+
+  :root {
+    --red: #ff1a1a;
+    --orange: #ff6600;
+    --yellow: #ffcc00;
+    --green: #00ff88;
+    --bg: #050a05;
+    --panel: #0a140a;
+    --border: #1e3a1e;
+    --text: #7aff7a;
+    --text-dim: #2e5e2e;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    height: 100dvh;
+    width: 100vw;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    overflow: hidden;
+    position: fixed;
+    inset: 0;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.12) 2px, rgba(0,0,0,0.12) 4px);
+    pointer-events: none; z-index: 100;
+  }
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 40%, rgba(0,0,0,0.7) 100%);
+    pointer-events: none; z-index: 99;
+  }
+
+  .warning-banner {
+    position: fixed; top: 0; left: 0; right: 0;
+    background: rgba(255,26,26,0.12);
+    border-bottom: 1px solid var(--red);
+    text-align: center;
+    padding: env(safe-area-inset-top, 6px) 8px 6px;
+    font-size: 9px; color: var(--red); letter-spacing: 2px;
+    z-index: 200; animation: blink-banner 2s infinite;
+  }
+  @keyframes blink-banner { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .container {
+    width: 100%; max-width: 480px; height: 100dvh;
+    background: var(--panel);
+    padding: calc(env(safe-area-inset-top, 0px) + 36px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    position: relative;
+    display: flex; flex-direction: column;
+    overflow-y: auto; overflow-x: hidden;
+  }
+
+  .corner { position: absolute; width: 12px; height: 12px; border-color: var(--green); border-style: solid; opacity: 0.3; }
+  .corner.tl { top:10px; left:10px;   border-width:2px 0 0 2px; }
+  .corner.tr { top:10px; right:10px;  border-width:2px 2px 0 0; }
+  .corner.bl { bottom:10px; left:10px;  border-width:0 0 2px 2px; }
+  .corner.br { bottom:10px; right:10px; border-width:0 2px 2px 0; }
+
+  .header { text-align: center; margin-bottom: 10px; }
+  .header .title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 18px; font-weight: 900; letter-spacing: 6px;
+    color: var(--red); text-shadow: 0 0 20px rgba(255,26,26,0.5);
+    margin-bottom: 3px;
+  }
+  .header .subtitle { font-size: 8px; letter-spacing: 3px; color: var(--text-dim); }
+
+  .divider { height: 1px; background: linear-gradient(to right, transparent, var(--border), transparent); margin: 8px 0; }
+
+  .status-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+  .status-item { background: rgba(0,0,0,0.3); border: 1px solid var(--border); padding: 8px 10px; border-radius: 2px; }
+  .status-label { font-size: 8px; letter-spacing: 2px; color: var(--text-dim); margin-bottom: 3px; }
+  .status-value { font-size: 12px; letter-spacing: 1px; color: var(--green); }
+  .status-value.red { color: var(--red); }
+  .status-value.yellow { color: var(--yellow); }
+
+  /* ── WIRES ── */
+  .wires-section {
+    margin: 10px 0;
+    background: rgba(0,0,0,0.45);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 16px 14px 20px;
+  }
+  .wires-title {
+    font-size: 8px; letter-spacing: 4px; color: var(--text-dim);
+    text-align: center; margin-bottom: 22px;
+  }
+  .wires-container { display: flex; flex-direction: column; gap: 22px; }
+
+  .wire-row {
+    display: flex; align-items: center; position: relative;
+    opacity: 1; transition: opacity 0.4s;
+  }
+  .wire-row.cut { opacity: 0.4; }
+
+  .wire-plug {
+    width: 22px; height: 22px; border-radius: 3px;
+    border: 2px solid rgba(255,255,255,0.2);
+    background: rgba(20,20,20,0.8);
+    flex-shrink: 0; position: relative; z-index: 2;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .wire-plug::after {
+    content: '';
+    width: 6px; height: 6px; border-radius: 50%;
+    background: rgba(255,255,255,0.4);
+  }
+
+  .wire-track {
+    flex: 1; height: 12px; position: relative;
+    cursor: pointer; touch-action: manipulation;
+    display: flex; align-items: center;
+  }
+  .wire-track:active .wire-intact { filter: brightness(1.5); transform: scaleY(0.8); }
+
+  .wire-label {
+    position: absolute; top: -18px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 9px; letter-spacing: 2px; opacity: 0.5;
+    white-space: nowrap; pointer-events: none;
+  }
+
+  .wire-intact {
+    width: 100%; height: 10px; border-radius: 5px;
+    transition: filter 0.15s, transform 0.15s;
+    position: relative;
+  }
+  .wire-intact::before {
+    content: '';
+    position: absolute; top: 1px; left: 4px; right: 4px; height: 3px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.2);
+  }
+
+  /* stripe texture for realism */
+  .wire-intact::after {
+    content: '';
+    position: absolute; inset: 0; border-radius: 5px;
+    background: repeating-linear-gradient(
+      90deg,
+      rgba(0,0,0,0.08) 0px,
+      rgba(0,0,0,0.08) 4px,
+      transparent 4px,
+      transparent 8px
+    );
+  }
+
+  .wire-row[data-wire="red"]    .wire-intact { background: linear-gradient(90deg,#990000,#ff3333,#990000); box-shadow: 0 2px 10px rgba(255,30,30,0.5); }
+  .wire-row[data-wire="red"]    .wire-label  { color: #ff5555; }
+  .wire-row[data-wire="blue"]   .wire-intact { background: linear-gradient(90deg,#004499,#0088ff,#004499); box-shadow: 0 2px 10px rgba(0,130,255,0.5); }
+  .wire-row[data-wire="blue"]   .wire-label  { color: #44aaff; }
+  .wire-row[data-wire="yellow"] .wire-intact { background: linear-gradient(90deg,#886600,#ffcc00,#886600); box-shadow: 0 2px 10px rgba(255,200,0,0.5); }
+  .wire-row[data-wire="yellow"] .wire-label  { color: #ffdd55; }
+
+  /* Cut state — two stumps + sparks */
+  .wire-stump-l, .wire-stump-r {
+    display: none;
+    position: absolute; top: 1px; height: 10px; border-radius: 5px;
+  }
+  .wire-row.cut .wire-stump-l { display: block; left: 0; width: 38%; }
+  .wire-row.cut .wire-stump-r { display: block; right: 0; width: 38%; }
+  .wire-row.cut .wire-intact   { opacity: 0; }
+
+  .wire-row[data-wire="red"]    .wire-stump-l,
+  .wire-row[data-wire="red"]    .wire-stump-r    { background: linear-gradient(90deg,#990000,#ff4444); }
+  .wire-row[data-wire="blue"]   .wire-stump-l,
+  .wire-row[data-wire="blue"]   .wire-stump-r    { background: linear-gradient(90deg,#004499,#0088ff); }
+  .wire-row[data-wire="yellow"] .wire-stump-l,
+  .wire-row[data-wire="yellow"] .wire-stump-r    { background: linear-gradient(90deg,#886600,#ffcc00); }
+
+  .wire-sparks {
+    display: none;
+    position: absolute; left: 50%; top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 18px; z-index: 10;
+    animation: spark-anim 0.7s ease-out forwards;
+  }
+  .wire-row.cut .wire-sparks { display: block; }
+  @keyframes spark-anim {
+    0%   { opacity: 1; transform: translate(-50%,-50%) scale(1.8); }
+    100% { opacity: 0; transform: translate(-50%,-50%) scale(0.4); }
+  }
+
+  /* ── LOG ── */
+  .code-display {
+    background: rgba(0,0,0,0.5); border: 1px solid var(--border);
+    padding: 10px; margin: 10px 0;
+    font-size: 10px; line-height: 1.7; color: var(--text-dim);
+    min-height: 56px; max-height: 76px;
+    overflow: hidden; flex-shrink: 0;
+  }
+  .code-line { display: block; }
+  .c-green  { color: var(--green); }
+  .c-yellow { color: var(--yellow); }
+  .c-red    { color: var(--red); }
+
+  /* ── BUTTONS ── */
+  .button-area { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 10px; }
+  .btn-row { display: flex; gap: 10px; }
+
+  .btn {
+    font-family: 'Orbitron', sans-serif; letter-spacing: 3px;
+    cursor: pointer; border-radius: 2px; transition: all 0.2s;
+    touch-action: manipulation; border-style: solid; border-width: 2px;
+    background: transparent;
+  }
+
+  .btn-arm  { font-size: 12px; padding: 16px 0; flex: 1; border-color: var(--yellow); color: var(--yellow); min-height: 52px; }
+  .btn-arm:active  { background: rgba(255,204,0,0.15); }
+  .btn-arm.active  { background: rgba(255,204,0,0.2); box-shadow: 0 0 20px rgba(255,204,0,0.5); }
+  .btn-arm:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .btn-det  { font-size: 16px; font-weight: 700; padding: 22px 0; width: 100%; border-color: var(--red); color: var(--red); min-height: 64px; text-shadow: 0 0 10px rgba(255,26,26,0.5); }
+  .btn-det:active:not(:disabled) { background: rgba(255,26,26,0.15); }
+  .btn-det:disabled { opacity: 0.3; cursor: not-allowed; border-color: var(--text-dim); color: var(--text-dim); text-shadow: none; }
+  .btn-det.armed { animation: pulse-det 1s infinite; }
+  @keyframes pulse-det {
+    0%,100% { box-shadow: 0 0 20px rgba(255,26,26,0.3); }
+    50%     { box-shadow: 0 0 50px rgba(255,26,26,0.8), 0 0 80px rgba(255,26,26,0.3); }
+  }
+
+  .btn-reset { font-size: 11px; padding: 14px 0; flex: 1; border-color: #444; color: #555; min-height: 48px; }
+  .btn-reset:active { background: rgba(255,255,255,0.05); }
+
+  /* ── OVERLAYS ── */
+  .overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: none; align-items: center; justify-content: center;
+    flex-direction: column; padding: 24px; text-align: center;
+  }
+  .overlay.show { display: flex; }
+
+  #boom-overlay { background: #000; animation: boom-seq 0.5s steps(1) 1; }
+  @keyframes boom-seq {
+    0%  { background:#000; }
+    20% { background:#fff; }
+    40% { background:#ff6600; }
+    60% { background:#fff; }
+    80% { background:#ff1a1a; }
+    100%{ background:#000; }
+  }
+  .boom-word {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(52px, 18vw, 86px); font-weight: 900;
+    color: #ff1a1a; letter-spacing: 8px;
+    text-shadow: 0 0 40px rgba(255,26,26,0.9);
+    animation: zoom-in 0.35s cubic-bezier(0.2,2,0.5,1) forwards;
+  }
+  @keyframes zoom-in {
+    from { transform: scale(0.05); opacity: 0; }
+    to   { transform: scale(1);   opacity: 1; }
+  }
+  .boom-sub { font-size: 10px; letter-spacing: 3px; color: #888; margin-top: 14px; font-family: 'Share Tech Mono', monospace; max-width: 280px; line-height: 1.7; }
+
+  #defuse-overlay { background: #000; }
+  .defuse-icon { font-size: 58px; animation: zoom-in 0.4s cubic-bezier(0.2,2,0.5,1) forwards; margin-bottom: 14px; }
+  .defuse-word {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(32px, 10vw, 54px); font-weight: 900;
+    color: var(--green); letter-spacing: 6px;
+    text-shadow: 0 0 40px rgba(0,255,136,0.7);
+    animation: zoom-in 0.35s cubic-bezier(0.2,2,0.5,1) forwards;
+  }
+  .defuse-sub { font-size: 10px; letter-spacing: 3px; color: #5aff5a; margin-top: 14px; font-family: 'Share Tech Mono', monospace; max-width: 280px; line-height: 1.7; opacity: 0.7; }
+
+  .overlay-reset {
+    margin-top: 28px;
+    font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 4px;
+    padding: 16px 32px; border: 2px solid #444; background: transparent; color: #777;
+    cursor: pointer; border-radius: 2px; min-height: 52px; touch-action: manipulation;
+  }
+  .overlay-reset:active { background: rgba(255,255,255,0.06); }
+
+  .prop-note {
+    position: fixed; bottom: calc(env(safe-area-inset-bottom,0px) + 6px);
+    font-size: 8px; letter-spacing: 2px; color: rgba(0,255,136,0.1);
+    z-index: 200; pointer-events: none;
+  }
+</style>
+</head>
+<body>
+
+<div class="warning-banner">⚠ SIMULATION PROP — NOT REAL — DISPLAY PURPOSES ONLY ⚠</div>
+
+<div class="container">
+  <div class="corner tl"></div><div class="corner tr"></div>
+  <div class="corner bl"></div><div class="corner br"></div>
+
+  <div class="header">
+    <div class="title">DETONATOR SIM</div>
+    <div class="subtitle">UNIT // MK-7 PROTOTYPE // CLASSIFIED</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="status-grid">
+    <div class="status-item">
+      <div class="status-label">STATUS</div>
+      <div class="status-value" id="status-val">STANDBY</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">ARMING</div>
+      <div class="status-value yellow" id="arm-val">LOCKED</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">SIGNAL</div>
+      <div class="status-value" id="signal-val">98.7%</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">TRIGGER CODE</div>
+      <div class="status-value" id="code-val">--------</div>
+    </div>
+  </div>
+
+  <!-- WIRE PANEL -->
+  <div class="wires-section">
+    <div class="wires-title">⚡ WIRE PANEL — TAP WIRE TO CUT ⚡</div>
+    <div class="wires-container">
+
+      <!-- RED: dummy, does nothing -->
+      <div class="wire-row" id="wire-red" data-wire="red">
+        <div class="wire-plug"></div>
+        <div class="wire-track" id="wt-red" onclick="cutWire('red')">
+          <span class="wire-label">WIRE A</span>
+          <div class="wire-intact"></div>
+          <div class="wire-stump-l"></div>
+          <div class="wire-stump-r"></div>
+          <div class="wire-sparks">✦</div>
+        </div>
+        <div class="wire-plug"></div>
+      </div>
+
+      <!-- BLUE: defuses -->
+      <div class="wire-row" id="wire-blue" data-wire="blue">
+        <div class="wire-plug"></div>
+        <div class="wire-track" id="wt-blue" onclick="cutWire('blue')">
+          <span class="wire-label">WIRE B</span>
+          <div class="wire-intact"></div>
+          <div class="wire-stump-l"></div>
+          <div class="wire-stump-r"></div>
+          <div class="wire-sparks">✦</div>
+        </div>
+        <div class="wire-plug"></div>
+      </div>
+
+      <!-- YELLOW: detonates -->
+      <div class="wire-row" id="wire-yellow" data-wire="yellow">
+        <div class="wire-plug"></div>
+        <div class="wire-track" id="wt-yellow" onclick="cutWire('yellow')">
+          <span class="wire-label">WIRE C</span>
+          <div class="wire-intact"></div>
+          <div class="wire-stump-l"></div>
+          <div class="wire-stump-r"></div>
+          <div class="wire-sparks">✦</div>
+        </div>
+        <div class="wire-plug"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="code-display" id="log">
+    <span class="code-line c-green">// SYS INIT COMPLETE</span>
+    <span class="code-line">WAITING FOR ARM SEQUENCE...</span>
+  </div>
+
+  <div class="button-area">
+    <button class="btn btn-det" id="btn-det" onclick="detonate()" disabled>DETONATE</button>
+    <div class="btn-row">
+      <button class="btn btn-arm" id="btn-arm" onclick="armSequence()">ARM</button>
+      <button class="btn btn-reset" onclick="resetAll()">RESET</button>
+    </div>
+  </div>
+</div>
+
+<!-- BOOM -->
+<div class="overlay" id="boom-overlay">
+  <div class="boom-word">BOOM</div>
+  <div class="boom-sub">SIMULATION COMPLETE<br>NO ACTUAL EVENT OCCURRED</div>
+  <button class="overlay-reset" onclick="resetAll()">RESET</button>
+</div>
+
+<!-- DEFUSED -->
+<div class="overlay" id="defuse-overlay">
+  <div class="defuse-icon">✂️</div>
+  <div class="defuse-word">DEFUSED</div>
+  <div class="defuse-sub">CORRECT WIRE CUT<br>DEVICE NEUTRALIZED<br>SIMULATION COMPLETE</div>
+  <button class="overlay-reset" onclick="resetAll()">RESET</button>
+</div>
+
+<div class="prop-note">PROP // SIMULATION ONLY // NOT FUNCTIONAL</div>
+
+<script>
+  let armed = false;
+  let done  = false;
+  let codeIv = null;
+  let wiresCut = { red: false, blue: false, yellow: false };
+
+  const statusEl = document.getElementById('status-val');
+  const armEl    = document.getElementById('arm-val');
+  const codeEl   = document.getElementById('code-val');
+  const signalEl = document.getElementById('signal-val');
+  const logEl    = document.getElementById('log');
+  const btnArm   = document.getElementById('btn-arm');
+  const btnDet   = document.getElementById('btn-det');
+
+  // Ambient signal flicker
+  setInterval(() => {
+    signalEl.textContent = (96 + Math.random() * 3.9).toFixed(1) + '%';
+  }, 1200);
+
+  function log(msg, cls='') {
+    const s = document.createElement('span');
+    s.className = 'code-line' + (cls ? ' ' + cls : '');
+    s.textContent = '> ' + msg;
+    logEl.appendChild(s);
+    while (logEl.children.length > 7) logEl.removeChild(logEl.firstChild);
+  }
+
+  function cycleCode() {
+    const h = '0123456789ABCDEF';
+    codeEl.textContent = Array.from({length:8}, () => h[Math.random()*16|0]).join('');
+  }
+
+  function armSequence() {
+    if (armed) return;
+    assignWireRoles();
+    btnArm.disabled = true;
+    btnArm.classList.add('active');
+    armEl.textContent = 'ARMING...';
+
+    const steps = [
+      ['INITIATING ARM SEQUENCE...', ''],
+      ['VERIFYING CREDENTIALS...', 'c-yellow'],
+      ['DECRYPTING PAYLOAD...', 'c-yellow'],
+      ['CHARGE CIRCUIT: ENABLED', 'c-green'],
+      ['TRIGGER RELAY: ARMED', 'c-red'],
+      ['SYSTEM ARMED — CHOOSE WISELY', 'c-red'],
+    ];
+    let i = 0;
+    const iv = setInterval(() => {
+      if (i < steps.length) { log(steps[i][0], steps[i][1]); i++; }
+      else {
+        clearInterval(iv);
+        armed = true;
+        armEl.textContent = 'ARMED'; armEl.style.color = 'var(--red)';
+        statusEl.textContent = 'ARMED'; statusEl.classList.add('red');
+        btnDet.disabled = false; btnDet.classList.add('armed');
+        codeIv = setInterval(cycleCode, 280);
+        setTimeout(() => log('WIRE PANEL ACTIVE — 3 WIRES DETECTED', 'c-yellow'), 500);
+        setTimeout(() => log('WARNING: ONE WIRE IS LETHAL', 'c-red'), 1100);
+      }
+    }, 480);
+  }
+
+  // Assign random roles each arm cycle
+  let wireRoles = {}; // color -> 'dummy' | 'defuse' | 'detonate'
+
+  function assignWireRoles() {
+    const colors = ['red', 'blue', 'yellow'];
+    const shuffled = colors.sort(() => Math.random() - 0.5);
+    wireRoles = {
+      [shuffled[0]]: 'detonate',
+      [shuffled[1]]: 'defuse',
+      [shuffled[2]]: 'dummy',
+    };
+  }
+
+  function cutWire(color) {
+    if (!armed || done || wiresCut[color]) return;
+    wiresCut[color] = true;
+
+    const row = document.getElementById('wire-' + color);
+    row.classList.add('cut');
+
+    const role = wireRoles[color];
+    const label = color === 'red' ? 'A' : color === 'blue' ? 'B' : 'C';
+
+    if (role === 'dummy') {
+      log('WIRE ' + label + ' CUT — NO EFFECT DETECTED', 'c-yellow');
+      setTimeout(() => log('SYSTEM NOMINAL — CONTINUE...', ''), 600);
+
+    } else if (role === 'defuse') {
+      done = true;
+      clearInterval(codeIv);
+      log('WIRE ' + label + ' CUT — POWER LOOP BROKEN', 'c-green');
+      btnDet.disabled = true; btnDet.classList.remove('armed');
+      setTimeout(() => {
+        codeEl.textContent = '--------';
+        statusEl.textContent = 'DEFUSED'; statusEl.style.color = 'var(--green)';
+        armEl.textContent = 'SAFE'; armEl.style.color = 'var(--green)';
+        log('DEVICE NEUTRALIZED', 'c-green');
+      }, 300);
+      setTimeout(() => document.getElementById('defuse-overlay').classList.add('show'), 1000);
+
+    } else if (role === 'detonate') {
+      done = true;
+      clearInterval(codeIv);
+      clearInterval(countdownIv); countdownIv = null;
+      log('WIRE ' + label + ' CUT — FAILSAFE TRIGGERED!!!', 'c-red');
+      setTimeout(() => triggerBoom(), 350);
+    }
+  }
+
+  let countdownIv = null;
+
+  function detonate() {
+    if (!armed || done) return;
+    if (countdownIv) return;
+    log('DETONATION SEQUENCE INITIATED', 'c-red');
+
+    let secs = 10;
+    btnDet.textContent = secs;
+    btnDet.style.fontSize = '28px';
+
+    countdownIv = setInterval(() => {
+      secs--;
+      if (secs > 0) {
+        btnDet.textContent = secs;
+        log('T-' + secs + '...', 'c-red');
+      } else {
+        clearInterval(countdownIv); countdownIv = null;
+        done = true;
+        clearInterval(codeIv);
+        log('DETONATION SIGNAL SENT', 'c-red');
+        triggerBoom();
+      }
+    }, 1000);
+  }
+
+  function triggerBoom() {
+    document.getElementById('boom-overlay').classList.add('show');
+  }
+
+  function resetAll() {
+    armed = false; done = false;
+    wiresCut = { red: false, blue: false, yellow: false };
+    clearInterval(codeIv); codeIv = null;
+    clearInterval(countdownIv); countdownIv = null;
+
+    ['red','blue','yellow'].forEach(c =>
+      document.getElementById('wire-' + c).classList.remove('cut')
+    );
+
+    statusEl.textContent = 'STANDBY'; statusEl.className = 'status-value'; statusEl.style.color = '';
+    armEl.textContent = 'LOCKED'; armEl.className = 'status-value yellow'; armEl.style.color = '';
+    codeEl.textContent = '--------';
+
+    btnArm.disabled = false; btnArm.classList.remove('active');
+    btnDet.disabled = true; btnDet.classList.remove('armed');
+    btnDet.textContent = 'DETONATE'; btnDet.style.fontSize = '';
+
+    logEl.innerHTML = '<span class="code-line c-green">// SYS INIT COMPLETE</span><span class="code-line">WAITING FOR ARM SEQUENCE...</span>';
+    document.getElementById('boom-overlay').classList.remove('show');
+    document.getElementById('defuse-overlay').classList.remove('show');
+  }
+</script>
+</body>
+</html>
